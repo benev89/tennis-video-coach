@@ -1,0 +1,25 @@
+[project]
+name = "tennis-video-coach"
+version = "0.1.0"
+description = "Local, free tennis stroke analysis from phone video: finds big technique faults, backed by an evidence rulebook."
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "mediapipe==1.2.3",
+    "numpy>=1.26",
+    "imageio-ffmpeg==0.8.2",
+    "pyyaml>=6.0",
+]
+
+[project.scripts]
+tvc = "tvc.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["tvc"]
