@@ -1,10 +1,18 @@
 # tennis-video-coach
 
 Analyse my tennis strokes from iPhone video, on my own Windows PC, for free.
-It finds **big** technique faults (legs not used, no hip or shoulder rotation,
-passive free arm, late contact, blocked follow-through, no split-step), backs
-every finding with a written evidence rulebook, and hands a compact summary to
-my AI tennis coach in the Claude project "Health & Fitness".
+It finds **big** technique faults, backs every finding with a written evidence
+rulebook, and hands a compact summary to my AI tennis coach in the Claude
+project "Health & Fitness".
+
+What it checks (23 checks, full table with evidence grades and camera views in [docs/evidence.md](docs/evidence.md)):
+
+- **Serve, along the kinetic chain:** legs load, legs drive up, no freeze at the bottom, shoulder tilt,
+  trunk rotation, tossing arm (reach and timing), arm extension at contact, contact in front, moving into the court.
+- **Forehand / backhand:** unit turn, hip rotation, leg loading, falling back, late or jammed contact,
+  free arm, blocked follow-through, rotation order (experimental).
+- **Footwork in rallies:** split-step, adjustment steps, recovery.
+- What it **can't** judge (grip, racket face, toss placement, ball stats) is listed there too.
 
 - **No running costs:** MediaPipe pose tracking runs locally. No API keys, no cloud.
 - **No fake precision:** it never says "elbow 87 instead of 90 degrees". Thresholds are far from
@@ -54,9 +62,13 @@ Short version (full guide with diagrams of camera positions: [docs/filming-guide
 
 | Clip | Camera | Setting | Run with |
 | --- | --- | --- | --- |
-| Serves (10 first + 10 second, separate clips) | **side**: fence, level with baseline, hip height, 6-10 m away | Slo-mo 120 fps or video 1080p60 | `--view side --stroke serve` |
-| Forehands / backhands from a basket or feed | **side** | 1080p60 | `--view side` |
-| Rally or match play | **back**: 3-5 m behind your baseline, about 1.5 m high | 1080p60 | `--view back --context rally` |
+| Serves (10 first + 10 second, separate clips) | **back** (default): 3-5 m behind your baseline, about 1.5 m high | Slo-mo 120 fps or video 1080p60 | `--stroke serve` |
+| Forehands / backhands from a basket or feed | **back** | 1080p60 | (nothing extra) |
+| Rally or match play | **back** | 1080p60 | `--context rally` |
+| Once a month: serves and forehands | **side**: fence, level with you, hip height, 6-10 m away | 1080p60 | `--view side` |
+
+The back view covers 19 of the 23 checks. The side view adds the 4 that need depth: serve contact
+behind the body, moving into the court, leaning back, and late contact.
 
 Phone in landscape, 1x lens (not 0.5x), whole body always in the picture, phone fixed (fence clamp/tripod).
 Copy the videos to the PC with a USB cable (Windows "Photos" app: Import) or iCloud for Windows.
@@ -72,7 +84,7 @@ uv run tvc check "C:\Users\me\Pictures\IMG_1234.MOV"
 Full analysis:
 
 ```bash
-uv run tvc analyze "C:\Users\me\Pictures\IMG_1234.MOV" --label serve_1st --view side --stroke serve
+uv run tvc analyze "C:\Users\me\Pictures\IMG_1234.MOV" --label serve_1st --stroke serve
 ```
 
 Output goes to `outputs\<date>_<label>\`:
@@ -80,7 +92,16 @@ Output goes to `outputs\<date>_<label>\`:
 - `report.md`: open in any editor or VS Code. Bottom line, big faults with evidence, numbers to track.
 - `keyframes\*.jpg`: backswing / contact / finish with skeleton, one strip per finding.
 - `annotated.mp4`: the clip with skeleton and stroke numbers. **Watch it once:** each number should sit on one real stroke.
-- `summary.json`, `metrics.csv`: raw data.
+- `summary.json`, `metrics.csv`, `landmarks.npz`: raw data.
+
+To share an analysis for review or calibration without the video:
+
+```bash
+uv run tvc export outputs\2026-12-01_serve_1st --note "what I did on purpose"
+```
+
+This makes a small zip with landmarks, measurements, report and keyframes (no video, no sound).
+How to film calibration clips and send them: [docs/validation-clips.md](docs/validation-clips.md).
 
 The first run on a clip takes a few minutes (pose tracking on the CPU). The result is cached, so re-runs are fast.
 `--model full` is about 2x faster and slightly less accurate.
@@ -102,7 +123,7 @@ Health & Fitness project, and attach the keyframe images if useful. Setup (once)
 | Option | Meaning |
 | --- | --- |
 | `--hand left` | for left-handers |
-| `--view side/back` | where the camera was (decides which checks are allowed) |
+| `--view back/side` | where the camera was (default: back); decides which checks are allowed |
 | `--context drill/rally/match` | rally/match enables footwork checks (back view only) |
 | `--stroke serve/forehand/backhand` | force one stroke type for a single-stroke clip (default: automatic) |
 | `--no-audio` | ignore the sound track (e.g. noisy hall with many courts) |
@@ -123,6 +144,7 @@ Health & Fitness project, and attach the keyframe images if useful. Setup (once)
 uv run pytest
 ```
 
-The tests use a synthetic 3D player with known good and bad technique, plus realistic
-landmark noise, to check that big faults are found and good technique raises no alarms.
+The tests use a synthetic 3D player filmed by a virtual side and back camera. Each fault is
+switched on individually and must be found in every view that can see it; good technique must
+raise no alarm, also under heavy landmark noise.
 Real-video validation is the job of the first clips (see docs/evidence.md, "Validation").

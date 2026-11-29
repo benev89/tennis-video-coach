@@ -22,6 +22,7 @@ class StrokeEvent:
     t_contact: float
     peak_speed: float  # torso lengths per second
     contact_source: str  # "audio" or "wrist-peak"
+    t_opponent: float | None = None  # opponent's hit before this stroke (rally clips, from sound)
 
 
 def find_strokes(body: Body, min_gap_s: float = 0.9, min_speed: float = 5.0) -> list[StrokeEvent]:
@@ -32,7 +33,7 @@ def find_strokes(body: Body, min_gap_s: float = 0.9, min_speed: float = 5.0) -> 
     cand = cand[s[cand] >= min_speed]
     if len(cand) == 0:
         return []
-    thresh = max(min_speed, 0.35 * float(np.percentile(s[cand], 90)))
+    thresh = max(min_speed, 0.4 * float(np.percentile(s[cand], 90)))
     cand = cand[s[cand] >= thresh]
     chosen: list[int] = []
     gap = max(1, int(round(min_gap_s * body.fps)))
@@ -90,6 +91,7 @@ def refine_with_audio(events: list[StrokeEvent], video: Path, slowmo_factor: flo
     mad = float(np.median(np.abs(onset - np.median(onset)))) + 1e-6
     out = []
     used = 0
+    prev_t = None
     for ev in events:
         i0 = max(0, int((ev.t_contact - before) / hop_s))
         i1 = min(len(onset), int((ev.t_contact + after) / hop_s))
@@ -99,8 +101,27 @@ def refine_with_audio(events: list[StrokeEvent], video: Path, slowmo_factor: flo
         seg = onset[i0:i1]
         k = int(np.argmax(seg))
         if seg[k] > noise + 12 * mad:
-            out.append(StrokeEvent((i0 + k) * hop_s, ev.peak_speed, "audio"))
+            new = StrokeEvent((i0 + k) * hop_s, ev.peak_speed, "audio")
             used += 1
         else:
-            out.append(ev)
+            new = StrokeEvent(ev.t_contact, ev.peak_speed, ev.contact_source)
+        new.t_opponent = _opponent_hit(onset, hop_s, new.t_contact, prev_t, noise, mad)
+        prev_t = new.t_contact
+        out.append(new)
     return out, used > 0
+
+
+def _opponent_hit(onset: np.ndarray, hop_s: float, t_c: float, prev_t: float | None,
+                  noise: float, mad: float) -> float | None:
+    """Strongest impact sound between my previous shot and this one = opponent's hit.
+
+    Only meaningful in rallies. Quieter than my own hit (further away), hence a lower bar.
+    """
+    t0 = (prev_t + 0.4) if prev_t is not None else t_c - 2.5
+    t1 = t_c - 0.35
+    i0, i1 = max(0, int(t0 / hop_s)), min(len(onset), int(t1 / hop_s))
+    if i1 - i0 < 3:
+        return None
+    seg = onset[i0:i1]
+    k = int(np.argmax(seg))
+    return (i0 + k) * hop_s if seg[k] > noise + 6 * mad else None

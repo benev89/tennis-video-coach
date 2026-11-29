@@ -31,11 +31,12 @@ saves a useless analysis.
                                about 1.5 m high (fence clamp)
 ```
 
-**Side view** sees forward/back and up/down: contact point, knee bend, serve reach,
-follow-through. Use it for serves and fed forehands/backhands.
+**Back view (default, your main setup)** sees left/right and up/down: leg loading and drive,
+shoulder tilt and rotation (from the change of shoulder width), tossing arm, arm extension,
+spacing to the ball, split-step, adjustment and recovery steps. 19 of the 23 checks.
 
-**Back view** sees left/right movement: split-step, adjustment steps. Use it for rallies and
-match play. The contact point cannot be judged from behind.
+**Side view** sees forward/back and up/down: serve contact in front, moving into the court,
+leaning back, late contact. Film it about once a month for those 4 checks.
 
 ## Checklist before you press record
 
@@ -49,9 +50,11 @@ match play. The contact point cannot be judged from behind.
 
 | Clip | What it answers |
 | --- | --- |
-| 10 first serves + 10 second serves, side view, **separate clips** | Leg drive, contact height, tossing arm. `tvc compare` shows whether the second serve is a slower, shorter motion (the "soft second serve" question). |
-| 15 forehands + 15 backhands from a basket, side view | Unit turn, hip rotation, legs, free arm, contact point, follow-through. |
+| 10 first serves + 10 second serves, back view, **separate clips** | Leg drive, contact height, tossing arm. `tvc compare` shows whether the second serve is a slower, shorter motion (the "soft second serve" question). |
+| 15 forehands + 15 backhands from a basket, back view | Unit turn, hip rotation, legs, free arm, spacing to the ball, follow-through. |
 | 3-5 min rally, back view | Split-step and footwork. |
 | Practice set or the "8-2 simulator", back view | Does the swing shorten when leading? Compare with a neutral rally using `tvc compare`. |
 
 Keep each clip to one camera position. Start and stop recording rather than moving the phone during a clip.
+
+For calibration clips with deliberate faults (to test and improve the tool), see [validation-clips.md](validation-clips.md).

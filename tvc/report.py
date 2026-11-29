@@ -28,6 +28,17 @@ METRIC_INFO = {
     "post_contact_travel": ("Hand travel after contact (0.4 s)", "torso", ""),
     "speed_kept_after_contact": ("Swing speed kept 0.08 s after contact", "ratio", "low = braking at contact"),
     "wrist_speed_peak": ("Peak hand speed", "torso/s", "body-size-scaled proxy, not racket speed"),
+    "leg_compression": ("Getting low (hip lowering)", "ratio", "0.10 = hips 10% lower than standing tall"),
+    "loading_pause_s": ("Pause at the bottom of the knee bend", "s", "long pause wastes leg energy"),
+    "legs_to_contact_s": ("Lowest point to contact", "s", ""),
+    "shoulder_tilt_max_deg": ("Shoulder tilt (shoulder over shoulder)", "deg", "back view"),
+    "elbow_abduction_deg": ("Elbow height in racket drop", "deg", "90 = elbow at shoulder height"),
+    "landing_forward": ("Landing into the court", "torso", "how far the feet travel forward"),
+    "trunk_lean_back_deg": ("Trunk leaning away at contact", "deg", "+ = leaning back"),
+    "contact_spacing": ("Contact distance from the body", "torso", "back view; small = jammed"),
+    "hips_lead_shoulders_s": ("Hips rotate before shoulders by", "s", "+ = correct order"),
+    "recovery_travel": ("Feet movement after the shot", "torso", "recovery steps"),
+    "split_step_vs_opponent_s": ("Split-step landing vs opponent's hit", "s", "+ = after the hit"),
     "feet_travel": ("Feet movement before the shot", "torso", ""),
     "split_step_hop": ("Split-step hop height", "torso", ""),
 }
@@ -133,6 +144,16 @@ def write_report(out_dir: Path, label: str, settings: dict, rows: list[dict], ev
                 L.append(f"![{f['title']}]({kf})")
             L.append("")
 
+    if ev.get("experimental"):
+        L.append("## Experimental signals (not used for the priority)")
+        L.append("")
+        L.append("These checks are not yet validated on real video. Treat them as hints to look at the keyframes.")
+        L.append("")
+        for x in ev["experimental"]:
+            state = "**signal**" if x["fired"] else "no signal"
+            L.append(f"- {x['title']}: {state} ({x['n_fault']}/{x['n_measured']} strokes, grade {x['grade']})")
+        L.append("")
+
     if ev["passed"]:
         L.append("## Checked and fine")
         L.append("")
@@ -214,6 +235,9 @@ def coach_block(label: str, settings: dict, rows: list[dict], ev: dict, counts: 
         lines.append("No big faults in what this clip can show.")
     if ev["passed"]:
         lines.append("Checked OK: " + ", ".join(p["id"] for p in ev["passed"]))
+    sig = [x["id"] for x in ev.get("experimental", []) if x["fired"]]
+    if sig:
+        lines.append("Experimental signals (unvalidated, do not prioritise): " + ", ".join(sig))
     if ev["skipped"]:
         lines.append("Not checkable here: " + ", ".join(s["id"] for s in ev["skipped"]))
     lines.append("Coach instruction: link the priority to my coach cues and journal; one tool, one drill.")
@@ -233,6 +257,7 @@ def write_summary(out_dir: Path, label: str, settings: dict, rows: list[dict], e
         "findings": strip(ev["findings"]),
         "passed": strip(ev["passed"]),
         "skipped": ev["skipped"],
+        "experimental": strip(ev.get("experimental", [])),
         "tracked": tracked_stats(rows, book),
         "strokes": rows,
     }

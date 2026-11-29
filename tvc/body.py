@@ -28,14 +28,17 @@ class Body:
     """Smoothed landmarks plus derived signals.
 
     Distances are expressed in *torso lengths* (shoulder-centre to hip-centre).
-    Unlike shoulder width, torso length barely changes when the player turns,
-    which matters a lot for a side-on camera.
+    Unlike shoulder width, torso length barely changes when the player turns.
+
+    view = "side": camera at the side fence; view = "back": camera behind the player.
     """
 
-    def __init__(self, track: P.PoseTrack, hand: str = "right", min_vis: float = 0.5):
+    def __init__(self, track: P.PoseTrack, hand: str = "right", view: str = "side", min_vis: float = 0.5):
         self.track = track
         self.t = track.t
         self.fps = track.fps
+        self.view = view
+        self.hand = hand
         self.dom = RIGHT if hand == "right" else LEFT
         self.non = LEFT if hand == "right" else RIGHT
         max_gap = max(1, int(round(0.25 * self.fps)))
@@ -57,11 +60,34 @@ class Body:
         self.torso = _rolling_nanmedian(torso, max(3, int(self.fps)))
         self.sh_mid = sh_mid
         self.hip_mid = hip_mid
+        self.ank_mid = (self.img[:, P.L_ANKLE] + self.img[:, P.R_ANKLE]) / 2
 
         # hand speed relative to the hips, so running to the ball is not mistaken for a swing
         w = self.img[:, self.dom.wrist] - hip_mid
         self.wrist_speed_raw = speed(w, self.t) / self.torso  # torso lengths per second
         self.wrist_speed = smooth(self.wrist_speed_raw, max(1, int(round(0.08 * self.fps)) | 1))
+
+        # leg height: vertical hip-to-feet distance. Drops when the player gets low (knees,
+        # hips, wider stance), rises with the leg drive. Visible from the side and from behind.
+        # size reference over ~3 s: a trunk lean shortens the torso in the image and must not
+        # change leg or rotation measurements
+        slow_torso = _rolling_nanmedian(torso, max(3, int(3 * self.fps)))
+        slow = max(1, int(round(0.1 * self.fps)) | 1)
+        self.leg_height = smooth((self.ank_mid[:, 1] - hip_mid[:, 1]) / slow_torso, slow)
+        self.leg_ref = _nanpct(self.leg_height, 95)  # standing tall
+
+        # rotation seen as change of projected shoulder/hip width (best from behind):
+        # square to the camera = 0 deg, side-on = 90 deg. Folded: cannot exceed 90 deg.
+        self.rot2d = {}
+        for name, (a, b) in {"shoulder": (P.L_SHOULDER, P.R_SHOULDER), "hip": (P.L_HIP, P.R_HIP)}.items():
+            width = np.abs(self.img[:, b, 0] - self.img[:, a, 0]) / slow_torso
+            full = _nanpct(width, 97)
+            with np.errstate(invalid="ignore", divide="ignore"):
+                self.rot2d[name] = np.degrees(np.arccos(np.clip(width / full, 0.0, 1.0)))
+
+        # trunk lean in the image plane: + = top of the trunk towards image +x
+        d = sh_mid - hip_mid
+        self.lean_x = np.degrees(np.arctan2(d[:, 0], -d[:, 1]))
 
     # -- helpers ---------------------------------------------------------
     def window(self, t0: float, t1: float) -> np.ndarray:
@@ -77,6 +103,11 @@ class Body:
         if len(idx) == 0:
             return 0.0
         return float(self.valid[np.ix_(idx, joints)].all(axis=1).mean())
+
+
+def _nanpct(x: np.ndarray, q: float) -> float:
+    x = x[~np.isnan(x)]
+    return float(np.percentile(x, q)) if len(x) else float("nan")
 
 
 def _rolling_nanmedian(x: np.ndarray, window: int) -> np.ndarray:

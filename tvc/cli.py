@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import re
 import sys
 from pathlib import Path
@@ -55,7 +56,7 @@ def cmd_analyze(args) -> int:
 
     print(f"1/4 Tracking body in {video.name} (first run per clip takes a while) ...")
     track = extract_pose(video, Path(args.cache), Path(args.models), args.model, args.max_fps, args.slowmo_factor)
-    body = Body(track, hand=args.hand)
+    body = Body(track, hand=args.hand, view=args.view)
 
     print("2/4 Finding strokes ...")
     events = find_strokes(body, min_gap_s=args.min_gap)
@@ -67,7 +68,7 @@ def cmd_analyze(args) -> int:
         return 2
 
     print(f"3/4 Measuring {len(events)} strokes and applying the evidence rulebook ...")
-    rows = analyse_strokes(body, events, args.view, args.stroke)
+    rows = analyse_strokes(body, events, args.stroke)
     book = load_rulebook(Path(args.rulebook))
     ev = evaluate(rows, book, args.view, args.context)
 
@@ -95,6 +96,8 @@ def cmd_analyze(args) -> int:
         "audio_contacts": sum(r["contact_source"] == "audio" for r in rows),
         "excluded": sum(r["tracking_quality"] < 0.8 for r in rows),
     }
+    # landmarks for review/export; store only the file name, not the local path
+    dataclasses.replace(track, video_path=Path(track.video_path).name).save(out_dir / "landmarks.npz")
     write_csv(rows, out_dir / "metrics.csv")
     write_summary(out_dir, label, settings, rows, ev, book, quality)
     report = write_report(out_dir, label, settings, rows, ev, book, quality, keyframes)
@@ -103,6 +106,29 @@ def cmd_analyze(args) -> int:
         print(f"Priority: {ev['findings'][0]['title']}")
     else:
         print("No big faults found in what this clip can show.")
+    return 0
+
+
+def cmd_export(args) -> int:
+    """Zip an analysis for review: landmarks, measurements, report, keyframes. No video, no sound."""
+    import zipfile
+
+    src = Path(args.folder)
+    if not (src / "summary.json").exists():
+        print(f"No analysis found in {src}")
+        return 1
+    note = args.note or ""
+    out = Path(args.out) if args.out else src.with_suffix(".zip")
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for name in ("summary.json", "metrics.csv", "report.md", "landmarks.npz"):
+            if (src / name).exists():
+                z.write(src / name, name)
+        if not args.no_images:
+            for kf in sorted((src / "keyframes").glob("*.jpg")):
+                z.write(kf, f"keyframes/{kf.name}")
+        z.writestr("NOTE.txt", f"What I did on purpose in this clip / what the coach says:\n{note}\n")
+    print(f"Wrote {out} ({out.stat().st_size / 1e6:.1f} MB). Contains body landmarks and measurements, "
+          f"{'no images, ' if args.no_images else 'keyframe images, '}no video and no sound.")
     return 0
 
 
@@ -138,7 +164,7 @@ def build_parser() -> argparse.ArgumentParser:
     common(a)
     a.add_argument("--label", help="short name, e.g. serve_practice")
     a.add_argument("--hand", choices=["right", "left"], default="right")
-    a.add_argument("--view", choices=["side", "back"], default="side",
+    a.add_argument("--view", choices=["side", "back"], default="back",
                    help="side = camera at the side fence, back = camera behind you")
     a.add_argument("--context", choices=["drill", "rally", "match"], default="drill",
                    help="drill = basket/feeding or serve practice; rally/match enables footwork checks")
@@ -149,6 +175,13 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--no-video", action="store_true", help="skip writing the annotated video")
     a.add_argument("--rulebook", default=str(RULEBOOK))
     a.set_defaults(func=cmd_analyze)
+
+    e = sub.add_parser("export", help="zip an analysis (landmarks + measurements, no video) for review")
+    e.add_argument("folder", help="output folder of an analysis")
+    e.add_argument("--note", help="what you did on purpose, e.g. 'serves 1-10 normal, 11-20 straight legs'")
+    e.add_argument("--no-images", action="store_true", help="leave out the keyframe images")
+    e.add_argument("--out", help="zip file path (default: next to the folder)")
+    e.set_defaults(func=cmd_export)
 
     k = sub.add_parser("compare", help="compare two analysed sessions")
     k.add_argument("a", help="first output folder (e.g. practice)")

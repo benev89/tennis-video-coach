@@ -69,7 +69,8 @@ class PoseTrack:
 
     def save(self, path: Path) -> None:
         np.savez_compressed(
-            path, img=self.img, world=self.world, vis=self.vis, t=self.t,
+            path, img=self.img.astype(np.float32), world=self.world.astype(np.float32),
+            vis=self.vis.astype(np.float16), t=self.t,
             frame_idx=self.frame_idx, fps=self.fps, width=self.width,
             height=self.height, video_path=self.video_path,
         )
@@ -78,7 +79,7 @@ class PoseTrack:
     def load(cls, path: Path) -> "PoseTrack":
         d = np.load(path, allow_pickle=False)
         return cls(
-            img=d["img"], world=d["world"], vis=d["vis"], t=d["t"],
+            img=d["img"].astype(float), world=d["world"].astype(float), vis=d["vis"].astype(float), t=d["t"],
             frame_idx=d["frame_idx"], fps=float(d["fps"]), width=int(d["width"]),
             height=int(d["height"]), video_path=str(d["video_path"]),
         )
@@ -121,9 +122,28 @@ def readable_video(video: Path, cache_dir: Path) -> Path:
     return out
 
 
+def _pick_player(poses, width: int, height: int, prev_hip) -> int:
+    """Choose the filming player: the biggest person (closest to the camera), but stay with the
+    person tracked in the previous frame if two candidates are of similar size."""
+    if len(poses) == 1:
+        return 0
+    sizes, hips = [], []
+    for lms in poses:
+        sh = np.array([(lms[L_SHOULDER].x + lms[R_SHOULDER].x) / 2 * width, (lms[L_SHOULDER].y + lms[R_SHOULDER].y) / 2 * height])
+        hp = np.array([(lms[L_HIP].x + lms[R_HIP].x) / 2 * width, (lms[L_HIP].y + lms[R_HIP].y) / 2 * height])
+        sizes.append(float(np.linalg.norm(sh - hp)))
+        hips.append(hp)
+    best = int(np.argmax(sizes))
+    if prev_hip is not None:
+        near = int(np.argmin([np.linalg.norm(h - prev_hip) for h in hips]))
+        if near != best and sizes[near] >= 0.8 * sizes[best]:
+            return near
+    return best
+
+
 def _cache_key(video: Path, variant: str, max_fps: float, slowmo: float) -> str:
     st = video.stat()
-    raw = f"{video.resolve()}|{st.st_size}|{int(st.st_mtime)}|{variant}|{max_fps}|{slowmo}|v1"
+    raw = f"{video.resolve()}|{st.st_size}|{int(st.st_mtime)}|{variant}|{max_fps}|{slowmo}|v2"
     return hashlib.sha1(raw.encode()).hexdigest()[:12]
 
 
@@ -162,7 +182,7 @@ def extract_pose(
     options = vision.PoseLandmarkerOptions(
         base_options=mp_python.BaseOptions(model_asset_path=str(model)),
         running_mode=vision.RunningMode.VIDEO,
-        num_poses=1,
+        num_poses=2,  # rally footage: the opponent can be in the picture too
         min_pose_detection_confidence=0.5,
         min_pose_presence_confidence=0.5,
         min_tracking_confidence=0.5,
@@ -171,6 +191,7 @@ def extract_pose(
     nan_img = np.full((33, 2), np.nan)
     nan_world = np.full((33, 3), np.nan)
     frame_i = 0
+    prev_hip = None
     limit = int(max_seconds * real_fps) if max_seconds else None
     with vision.PoseLandmarker.create_from_options(options) as landmarker:
         while True:
@@ -186,9 +207,11 @@ def extract_pose(
                 ts_ms = int(round(frame_i * 1000.0 / file_fps))
                 res = landmarker.detect_for_video(image, ts_ms)
                 if res.pose_landmarks:
-                    lms = res.pose_landmarks[0]
-                    wl = res.pose_world_landmarks[0]
+                    k = _pick_player(res.pose_landmarks, width, height, prev_hip)
+                    lms = res.pose_landmarks[k]
+                    wl = res.pose_world_landmarks[k]
                     imgs.append(np.array([[p.x * width, p.y * height] for p in lms]))
+                    prev_hip = imgs[-1][[L_HIP, R_HIP]].mean(axis=0)
                     worlds.append(np.array([[p.x, p.y, p.z] for p in wl]))
                     viss.append(np.array([p.visibility if p.visibility is not None else 1.0 for p in lms]))
                 else:

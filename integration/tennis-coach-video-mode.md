@@ -19,6 +19,9 @@ Trigger: he pastes a block starting with `VIDEO ANALYSIS |`, or attaches a repor
   lesson, and don't invent a technique fix.
 - "No big faults found" is a valid, useful result: say so and move the focus to tactics, serve +1 patterns
   or pressure.
+- "Experimental signals" are hints only: mention them at most as "worth showing your coach", never as the focus.
+- Most clips are filmed from behind. Four checks need the side view (serve contact behind the body, moving into
+  the court, leaning back, late contact); if those matter for the current focus, suggest one side-view clip.
 
 **Flow (one question per turn, as always):**
 1. Name the priority finding in one sentence, with its share ("8 of 10 serves"). Check the video log: is it

@@ -11,11 +11,16 @@
 #     C = coaching consensus with a plausible mechanism, little direct research
 # - Every rule states which camera view can see it. Rules are skipped, not
 #   guessed, when the view or clip context does not fit.
+# - experimental: true = shown separately, never used as the priority, until
+#   validated on real clips (see docs/evidence.md, "Validation").
 # - The club coach owns technique. Each rule ends in a question for the coach,
 #   not in a new technique prescription.
 #
 # Thresholds are this project's own conservative choices, not values from the
 # cited papers. Change them only with a reason, and write the reason down.
+#
+# Metric notes: distances are in torso lengths (shoulder-centre to hip-centre,
+# about 0.5 m). "leg_compression" = how much lower the hips get than standing tall.
 
 defaults:
   min_share: 0.6
@@ -25,6 +30,9 @@ sources:
   elliott2003:
     cite: "Elliott B, Fleisig G, Nicholls R, Escamilla R (2003). Technique effects on upper limb loading in the tennis serve. J Sci Med Sport 6(1):76-87."
     note: "Servers with little front-knee flexion had similar racket speed but higher shoulder internal-rotation torque than servers who bent their knees more; authors recommend knee flexion in the backswing."
+  elliott2006:
+    cite: "Elliott B (2006). Biomechanics and tennis. Br J Sports Med 40(5):392-396. doi:10.1136/bjsm.2005.023150"
+    note: "Review: kinetic chain, stretch-shortening cycle; only a short pause should occur between backswing and forward swing or at maximum knee flexion in the serve."
   girard2005:
     cite: "Girard O, Micallef JP, Millet GP (2005). Lower-limb activity during the power serve in tennis: effects of performance level. Med Sci Sports Exerc 37(6):1021-1029."
     note: "Elite servers produced higher ball speed, impact height and vertical leg force than beginners despite similar jump power: coordination of the leg drive differs with skill."
@@ -34,9 +42,12 @@ sources:
   sensors2021:
     cite: "The effects of knee flexion on tennis serve performance of intermediate level tennis players (2021). Sensors 21(16):5254. PMC8398391"
     note: "Intermediate-level players (i.e. club level, not pros): examines how knee flexion relates to serve performance."
+  bahamonde2000:
+    cite: "Bahamonde RE (2000). Changes in angular momentum during the tennis serve. J Sports Sci 18(8):579-592. doi:10.1080/02640410050082297"
+    note: "Angular momentum is generated mainly by trunk tilt and rotation and passed from trunk to racket arm to racket."
   kovacs2011:
     cite: "Kovacs M, Ellenbecker T (2011). An 8-stage model for evaluating the tennis serve. Sports Health 3(6):504-513. PMC3445225"
-    note: "Standard stage model of the serve (preparation, acceleration, follow-through), incl. the role of the tossing arm and leg drive."
+    note: "Standard stage model of the serve (start, release, loading, cocking, acceleration, contact, deceleration, finish), incl. tossing arm and leg drive."
   landlinger2010:
     cite: "Landlinger J, Lindinger S, Stoggl T, Wagner H, Muller E (2010). Key factors and timing patterns in the tennis forehand of different skill levels. J Sports Sci Med 9:643-651."
     note: "Elite vs high-performance players differed in timing of pelvis and trunk rotation; authors advise coaches to focus on proper pelvis and trunk rotation. Very small sample."
@@ -45,40 +56,81 @@ sources:
     note: "Two-handed backhands rely more on trunk rotation for racket speed than one-handed backhands."
   elliott_itf2003:
     cite: "Elliott B, Reid M, Crespo M (2003). Biomechanics of Advanced Tennis. ITF."
-    note: "Coaching biomechanics textbook: kinetic chain, contact in front, preparation."
+    note: "Coaching biomechanics textbook: kinetic chain, contact in front, preparation, balance."
   uzu2009:
     cite: "Uzu R, Shinya M, Oda S (2009). A split-step shortens the time to perform a choice reaction step-and-reach movement in a simulated tennis task. J Sports Sci 27(12):1233-1240."
     note: "Players reached targets faster with a split-step (about 764 vs 868 ms)."
 
 faults:
-  # ------------------------------------------------------------------ SERVE
-  - id: serve_no_leg_drive
+  # ================================================================== SERVE
+  # Kinetic chain order: legs down -> legs up -> trunk -> tossing arm -> hitting arm -> contact -> landing
+
+  - id: serve_no_knee_bend
     stroke: serve
-    title: "Legs barely bend in the serve (no leg drive)"
-    when: {metric: knee_flex_max_deg, below: 20}
+    title: "Serve: legs don't load (barely bend)"
+    when:
+      all:
+        - {metric: knee_flex_max_deg, below: 20}
+        - {metric: leg_compression, below: 0.05}
     views: [side, back]
     grade: A
     sources: [elliott2003, girard2005, girard2007, sensors2021, kovacs2011]
     why: "The legs start the kinetic chain. Servers who barely bend their knees reach similar racket speed only by loading the shoulder more, and restricting knee motion lowers ball speed."
-    coach_question: "Is my knee bend in the trophy position enough, and how should I time pushing up into the ball?"
+    coach_question: "Is my knee bend in the trophy position enough?"
     fitness_link: "Lower-body power and knee/ankle mobility (e.g. jump and split-squat work) in the weekly plan."
     confidence: medium
 
-  - id: serve_bent_arm_contact
+  - id: serve_no_upward_drive
     stroke: serve
-    title: "Hitting arm clearly bent at serve contact (low contact)"
-    when: {metric: elbow_at_contact_deg, below: 140}
-    views: [side]
-    grade: B
-    sources: [girard2005, kovacs2011, elliott_itf2003]
-    why: "Skilled servers hit the ball higher. A clearly bent arm at contact gives away height and the last part of the arm's acceleration."
-    coach_question: "Do I make contact at full reach, and is my toss high and far enough forward to allow it?"
-    fitness_link: null
+    title: "Serve: legs don't drive up into the ball"
+    when: {metric: leg_drive_hip_rise, below: 0.12}
+    views: [side, back]
+    grade: A
+    sources: [girard2005, girard2007, kovacs2011, elliott2006]
+    why: "Bending is only half of it: the vertical push of the legs is what skilled servers do differently (higher vertical force and impact height). Staying down, or bending and then not extending, wastes the load."
+    coach_question: "Do I push up and through the ball, and is the timing of the push right?"
+    fitness_link: "Vertical power (countermovement jumps, jump squats) in the weekly plan."
     confidence: medium
+
+  - id: serve_long_pause
+    stroke: serve
+    title: "Serve: long pause at the bottom of the knee bend"
+    when: {metric: loading_pause_s, above: 0.6}
+    views: [side, back]
+    grade: B
+    sources: [elliott2006]
+    why: "Muscles store elastic energy when the down-up movement is continuous (stretch-shortening cycle). A long hold at the bottom loses much of that energy."
+    coach_question: "Is my serve rhythm continuous from the knee bend into the swing, or do I freeze at the bottom?"
+    fitness_link: "Reactive/plyometric work (rebound jumps) in the weekly plan."
+    confidence: medium
+
+  - id: serve_no_shoulder_tilt
+    stroke: serve
+    title: "Serve: shoulders stay level (no shoulder-over-shoulder tilt)"
+    when: {metric: shoulder_tilt_max_deg, below: 12}
+    views: [back]
+    grade: B
+    sources: [bahamonde2000, kovacs2011, elliott_itf2003]
+    why: "Trunk tilt is a main source of the angular momentum that is passed up to the racket arm, and it raises the contact point. Level shoulders make the serve an arm action."
+    coach_question: "Do I tilt my shoulders enough in the trophy position (hitting shoulder down, tossing shoulder up)?"
+    fitness_link: "Trunk lateral-flexion and thoracic mobility in the weekly plan."
+    confidence: medium
+
+  - id: serve_no_trunk_rotation
+    stroke: serve
+    title: "Serve: trunk hardly rotates"
+    when: {metric: shoulder_turn_deg, below: 40}
+    views: [side, back]
+    grade: B
+    sources: [bahamonde2000, elliott2006, kovacs2011]
+    why: "Turning the shoulders away and then rotating them forward into the ball is a main link between legs and arm in the kinetic chain."
+    coach_question: "Do I turn my shoulders away enough and rotate through the ball?"
+    fitness_link: "Thoracic rotation mobility and rotational power in the weekly plan."
+    confidence: low
 
   - id: serve_toss_arm_passive
     stroke: serve
-    title: "Tossing arm does not reach up"
+    title: "Serve: tossing arm does not reach up"
     when: {metric: toss_arm_reach, below: 0.7}
     views: [side, back]
     grade: C
@@ -88,7 +140,70 @@ faults:
     fitness_link: null
     confidence: medium
 
-  # ------------------------------------------------------------ GROUNDSTROKES
+  - id: serve_toss_arm_drops_early
+    stroke: serve
+    title: "Serve: tossing arm drops early"
+    when: {metric: toss_arm_drop_before_contact_s, above: 0.45}
+    views: [side, back]
+    grade: C
+    sources: [kovacs2011, elliott_itf2003]
+    why: "If the tossing arm comes down long before the hit, the shoulders open and level out early and the trunk's contribution is lost."
+    coach_question: "Does my tossing arm stay up long enough before it pulls down?"
+    fitness_link: null
+    confidence: medium
+
+  - id: serve_bent_arm_contact
+    stroke: serve
+    title: "Serve: hitting arm clearly bent at contact (low contact)"
+    when: {metric: elbow_at_contact_deg, below: 140}
+    views: [side, back]
+    grade: B
+    sources: [girard2005, kovacs2011, elliott_itf2003]
+    why: "Skilled servers hit the ball higher. A clearly bent arm at contact gives away height and the last part of the arm's acceleration."
+    coach_question: "Do I make contact at full reach, and is my toss high enough to allow it?"
+    fitness_link: null
+    confidence: medium
+
+  - id: serve_contact_behind
+    stroke: serve
+    title: "Serve: contact behind the body (toss too far back)"
+    when: {metric: contact_forward, below: -0.15}
+    views: [side]
+    grade: C
+    sources: [kovacs2011, elliott_itf2003]
+    why: "Contact behind the body forces an arched back and blocks the forward drive. It usually starts with the toss."
+    coach_question: "Is my toss and contact point far enough in front?"
+    fitness_link: null
+    confidence: medium
+
+  - id: serve_no_forward_landing
+    stroke: serve
+    title: "Serve: body doesn't move into the court"
+    when: {metric: landing_forward, below: 0.1}
+    views: [side]
+    grade: C
+    sources: [kovacs2011, elliott_itf2003]
+    why: "The drive goes up and forward; landing inside the court is the visible result. Landing on the spot or falling back means the energy went sideways or backwards."
+    coach_question: "Do I drive forward into the court, or do I stay back / fall away?"
+    fitness_link: null
+    confidence: medium
+
+  - id: serve_elbow_low
+    experimental: true
+    stroke: serve
+    title: "Serve: elbow far below shoulder height in the racket drop"
+    when: {metric: elbow_abduction_deg, below: 70}
+    views: [side, back]
+    grade: C
+    sources: [kovacs2011, elliott_itf2003]
+    why: "With the elbow well below shoulder height the arm pushes rather than throws, which costs speed and changes shoulder loading."
+    coach_question: "Is my elbow high enough when the racket drops behind my back?"
+    fitness_link: "Shoulder mobility and rotator-cuff strength in the weekly plan."
+    confidence: low
+
+  # ============================================================ GROUNDSTROKES
+  # Chain: preparation -> legs -> hips -> trunk -> arm -> contact -> follow-through
+
   - id: gs_no_unit_turn
     stroke: [forehand, backhand]
     title: "Shoulders hardly turn (arm-only swing)"
@@ -113,6 +228,33 @@ faults:
     fitness_link: "Hip internal/external rotation mobility and rotational strength in the weekly plan."
     confidence: low
 
+  - id: gs_legs_static
+    stroke: [forehand, backhand]
+    title: "Legs stay straight (no loading)"
+    when:
+      all:
+        - {metric: knee_flex_max_deg, below: 15}
+        - {metric: leg_compression, below: 0.03}
+    views: [side, back]
+    grade: B
+    sources: [elliott_itf2003, landlinger2010]
+    why: "Ground reaction force through bent legs starts the kinetic chain and lets you adjust height to the ball. Straight legs leave all the work to the trunk and arm."
+    coach_question: "Do I load my legs enough before the swing?"
+    fitness_link: "Lower-body strength and low athletic stance endurance in the weekly plan."
+    confidence: medium
+
+  - id: gs_falling_back
+    stroke: [forehand, backhand]
+    title: "Leaning back / falling away at contact"
+    when: {metric: trunk_lean_back_deg, above: 20}
+    views: [side]
+    grade: C
+    sources: [elliott_itf2003]
+    why: "Leaning away from the shot moves body weight away from the ball, so balls land short and control suffers."
+    coach_question: "Is my weight going into the ball, or am I leaning back?"
+    fitness_link: null
+    confidence: medium
+
   - id: gs_late_contact
     stroke: [forehand, backhand]
     title: "Contact late (beside or behind the body)"
@@ -126,16 +268,17 @@ faults:
     fitness_link: null
     confidence: medium
 
-  - id: gs_legs_static
+  - id: gs_jammed
     stroke: [forehand, backhand]
-    title: "Legs stay straight (no loading)"
-    when: {metric: knee_flex_max_deg, below: 15}
-    views: [side, back]
-    grade: B
-    sources: [elliott_itf2003, landlinger2010]
-    why: "Ground reaction force through bent legs starts the kinetic chain and lets you adjust height to the ball. Straight legs leave all the work to the trunk and arm."
-    coach_question: "Do I load my legs enough before the swing?"
-    fitness_link: "Lower-body strength and low athletic stance endurance in the weekly plan."
+    title: "Jammed: contact too close to the body"
+    when: {metric: contact_spacing, below: 0.4}
+    views: [back]
+    needs_audio_contact: true
+    grade: C
+    sources: [elliott_itf2003]
+    why: "Without room between body and ball the arm can't extend and rotation can't transfer. Usually a footwork/spacing issue, not an arm issue."
+    coach_question: "Do I leave enough space between me and the ball?"
+    fitness_link: null
     confidence: medium
 
   - id: fh_free_arm_passive
@@ -165,7 +308,20 @@ faults:
     fitness_link: null
     confidence: medium
 
-  # -------------------------------------------------------------- FOOTWORK
+  - id: gs_sequence_reversed
+    experimental: true
+    stroke: [forehand, backhand]
+    title: "Shoulders rotate before the hips (chain out of order)"
+    when: {metric: hips_lead_shoulders_s, below: -0.03}
+    views: [side, back]
+    grade: B
+    sources: [landlinger2010, elliott2006]
+    why: "Efficient strokes rotate from the ground up: hips, then trunk, then arm. Elite and advanced players differed mainly in this timing."
+    coach_question: "Do my hips start the forward swing, or do my shoulders and arm start it?"
+    fitness_link: null
+    confidence: low
+
+  # ================================================================ FOOTWORK
   - id: fw_no_split_step
     stroke: [forehand, backhand]
     title: "No split-step before the shot"
@@ -192,9 +348,21 @@ faults:
     fitness_link: "Footwork/agility drills in the weekly plan."
     confidence: low
 
+  - id: fw_no_recovery
+    stroke: [forehand, backhand]
+    title: "No recovery after the shot"
+    when: {metric: recovery_travel, below: 0.5}
+    views: [back]
+    contexts: [rally, match]
+    grade: C
+    sources: [elliott_itf2003]
+    why: "Staying where you hit opens the court for the next ball. Recovery steps back towards the middle of the possible replies are basic court coverage."
+    coach_question: "Do I recover after my shot, and to the right position?"
+    fitness_link: "Change-of-direction and agility work in the weekly plan."
+    confidence: low
+
 # Metrics that are always reported as numbers to track over time, never judged.
-# They are useful for comparing yourself: practice vs match, before vs after.
 tracked_metrics:
-  serve: [knee_flex_max_deg, elbow_at_contact_deg, contact_height, toss_arm_reach, toss_arm_drop_before_contact_s, leg_drive_hip_rise, shoulder_turn_deg, wrist_speed_peak]
-  forehand: [shoulder_turn_deg, hip_turn_deg, knee_flex_max_deg, contact_forward, free_arm_extension, finish_height, speed_kept_after_contact, wrist_speed_peak]
-  backhand: [shoulder_turn_deg, hip_turn_deg, knee_flex_max_deg, contact_forward, finish_height, speed_kept_after_contact, wrist_speed_peak]
+  serve: [knee_flex_max_deg, leg_compression, loading_pause_s, leg_drive_hip_rise, legs_to_contact_s, shoulder_tilt_max_deg, shoulder_turn_deg, toss_arm_reach, toss_arm_drop_before_contact_s, elbow_abduction_deg, elbow_at_contact_deg, contact_height, contact_forward, landing_forward, wrist_speed_peak]
+  forehand: [shoulder_turn_deg, hip_turn_deg, hips_lead_shoulders_s, knee_flex_max_deg, leg_compression, contact_forward, contact_spacing, trunk_lean_back_deg, free_arm_extension, finish_height, speed_kept_after_contact, wrist_speed_peak, feet_travel, split_step_hop, split_step_vs_opponent_s, recovery_travel]
+  backhand: [shoulder_turn_deg, hip_turn_deg, hips_lead_shoulders_s, knee_flex_max_deg, leg_compression, contact_forward, contact_spacing, trunk_lean_back_deg, finish_height, speed_kept_after_contact, wrist_speed_peak, feet_travel, split_step_hop, split_step_vs_opponent_s, recovery_travel]

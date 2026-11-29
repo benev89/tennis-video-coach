@@ -45,19 +45,20 @@ def _check(cond: dict, row: dict) -> bool | None:
 
 def evaluate(rows: list[dict], book: dict, view: str, context: str) -> dict:
     defaults = book.get("defaults", {})
-    out = {"findings": [], "passed": [], "skipped": []}
+    out = {"findings": [], "passed": [], "skipped": [], "experimental": []}
     for rule in book["faults"]:
         strokes = _as_list(rule["stroke"])
-        base = {"id": rule["id"], "title": rule["title"], "stroke": strokes, "grade": rule["grade"]}
+        base = {"id": rule["id"], "title": rule["title"], "stroke": strokes, "grade": rule["grade"],
+                "experimental": bool(rule.get("experimental"))}
+        candidates = [r for r in rows if r["type"] in strokes]
+        if not candidates:
+            out["skipped"].append({**base, "reason": "no strokes of this type in the clip"})
+            continue
         if view not in rule.get("views", ["side", "back"]):
             out["skipped"].append({**base, "reason": f"needs a {' or '.join(rule['views'])} view (this clip: {view})"})
             continue
         if "contexts" in rule and context not in rule["contexts"]:
             out["skipped"].append({**base, "reason": f"needs a {' or '.join(rule['contexts'])} clip (this clip: {context})"})
-            continue
-        candidates = [r for r in rows if r["type"] in strokes]
-        if not candidates:
-            out["skipped"].append({**base, "reason": "no strokes of this type in the clip"})
             continue
         valid = [r for r in candidates if r.get("tracking_quality", 0) >= MIN_QUALITY]
         if rule.get("needs_audio_contact"):
@@ -85,10 +86,16 @@ def evaluate(rows: list[dict], book: dict, view: str, context: str) -> dict:
             "rule": rule,
             "example_strokes": [r["stroke_no"] for r in faulty[:3]],
         }
-        if share >= rule.get("min_share", defaults.get("min_share", 0.6)):
+        fired = share >= rule.get("min_share", defaults.get("min_share", 0.6))
+        if rule.get("experimental"):
+            # shown separately, never used as priority: not yet validated on real video
+            out["experimental"].append({**res, "fired": fired})
+        elif fired:
             out["findings"].append(res)
         else:
             out["passed"].append(res)
-    out["findings"].sort(key=lambda f: (GRADE_ORDER.get(f["grade"], 9), -f["share"]))
+    # priority: evidence grade first; a low measurement confidence counts one grade lower
+    out["findings"].sort(key=lambda f: (GRADE_ORDER.get(f["grade"], 9) + (f["rule"].get("confidence") == "low"),
+                                        -f["share"]))
     out["priority"] = out["findings"][0]["id"] if out["findings"] else None
     return out
