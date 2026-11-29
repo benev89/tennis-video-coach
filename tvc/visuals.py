@@ -87,6 +87,8 @@ def keyframe_strip(track: P.PoseTrack, img_pts: np.ndarray, t_contact: float, st
     """Three panels (preparation, contact, finish) cropped around the player."""
     import cv2
 
+    if not track.video_path or not Path(track.video_path).exists():
+        return None
     offsets = [(-0.6, "loading"), (0.0, "contact"), (0.3, "finish")] if stroke == "serve" else \
               [(-0.45, "backswing"), (0.0, "contact"), (0.3, "finish")]
     cap = cv2.VideoCapture(track.video_path)
