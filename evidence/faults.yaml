@@ -1,0 +1,200 @@
+# Evidence rulebook: the ONLY faults the tool is allowed to report.
+#
+# Design rules (see docs/evidence.md):
+# - Big faults only. Thresholds are deliberately generous, far away from "good",
+#   so phone-video noise (roughly +-10-15 degrees) cannot trigger them.
+# - A fault is reported only if it shows up in >= min_share of the valid strokes
+#   of that type (default 60%). One bad swing is not a pattern.
+# - Every rule states its evidence grade:
+#     A = lab biomechanics links it to performance or load
+#     B = biomechanics shows skilled players differ / mechanism is well described
+#     C = coaching consensus with a plausible mechanism, little direct research
+# - Every rule states which camera view can see it. Rules are skipped, not
+#   guessed, when the view or clip context does not fit.
+# - The club coach owns technique. Each rule ends in a question for the coach,
+#   not in a new technique prescription.
+#
+# Thresholds are this project's own conservative choices, not values from the
+# cited papers. Change them only with a reason, and write the reason down.
+
+defaults:
+  min_share: 0.6
+  min_strokes: 4
+
+sources:
+  elliott2003:
+    cite: "Elliott B, Fleisig G, Nicholls R, Escamilla R (2003). Technique effects on upper limb loading in the tennis serve. J Sci Med Sport 6(1):76-87."
+    note: "Servers with little front-knee flexion had similar racket speed but higher shoulder internal-rotation torque than servers who bent their knees more; authors recommend knee flexion in the backswing."
+  girard2005:
+    cite: "Girard O, Micallef JP, Millet GP (2005). Lower-limb activity during the power serve in tennis: effects of performance level. Med Sci Sports Exerc 37(6):1021-1029."
+    note: "Elite servers produced higher ball speed, impact height and vertical leg force than beginners despite similar jump power: coordination of the leg drive differs with skill."
+  girard2007:
+    cite: "Girard O, Micallef JP, Millet GP (2007). Influence of restricted knee motion during the flat first serve in tennis. J Strength Cond Res 21(3):950-957."
+    note: "Restricting knee motion reduced serve force and ball speed."
+  sensors2021:
+    cite: "The effects of knee flexion on tennis serve performance of intermediate level tennis players (2021). Sensors 21(16):5254. PMC8398391"
+    note: "Intermediate-level players (i.e. club level, not pros): examines how knee flexion relates to serve performance."
+  kovacs2011:
+    cite: "Kovacs M, Ellenbecker T (2011). An 8-stage model for evaluating the tennis serve. Sports Health 3(6):504-513. PMC3445225"
+    note: "Standard stage model of the serve (preparation, acceleration, follow-through), incl. the role of the tossing arm and leg drive."
+  landlinger2010:
+    cite: "Landlinger J, Lindinger S, Stoggl T, Wagner H, Muller E (2010). Key factors and timing patterns in the tennis forehand of different skill levels. J Sports Sci Med 9:643-651."
+    note: "Elite vs high-performance players differed in timing of pelvis and trunk rotation; authors advise coaches to focus on proper pelvis and trunk rotation. Very small sample."
+  backhand_review2015:
+    cite: "Genevois C, Reid M, Rogowski I, Crespo M (2015). Performance factors related to the different tennis backhand groundstrokes: a review. J Sports Sci Med 14(1):194-202."
+    note: "Two-handed backhands rely more on trunk rotation for racket speed than one-handed backhands."
+  elliott_itf2003:
+    cite: "Elliott B, Reid M, Crespo M (2003). Biomechanics of Advanced Tennis. ITF."
+    note: "Coaching biomechanics textbook: kinetic chain, contact in front, preparation."
+  uzu2009:
+    cite: "Uzu R, Shinya M, Oda S (2009). A split-step shortens the time to perform a choice reaction step-and-reach movement in a simulated tennis task. J Sports Sci 27(12):1233-1240."
+    note: "Players reached targets faster with a split-step (about 764 vs 868 ms)."
+
+faults:
+  # ------------------------------------------------------------------ SERVE
+  - id: serve_no_leg_drive
+    stroke: serve
+    title: "Legs barely bend in the serve (no leg drive)"
+    when: {metric: knee_flex_max_deg, below: 20}
+    views: [side, back]
+    grade: A
+    sources: [elliott2003, girard2005, girard2007, sensors2021, kovacs2011]
+    why: "The legs start the kinetic chain. Servers who barely bend their knees reach similar racket speed only by loading the shoulder more, and restricting knee motion lowers ball speed."
+    coach_question: "Is my knee bend in the trophy position enough, and how should I time pushing up into the ball?"
+    fitness_link: "Lower-body power and knee/ankle mobility (e.g. jump and split-squat work) in the weekly plan."
+    confidence: medium
+
+  - id: serve_bent_arm_contact
+    stroke: serve
+    title: "Hitting arm clearly bent at serve contact (low contact)"
+    when: {metric: elbow_at_contact_deg, below: 140}
+    views: [side]
+    grade: B
+    sources: [girard2005, kovacs2011, elliott_itf2003]
+    why: "Skilled servers hit the ball higher. A clearly bent arm at contact gives away height and the last part of the arm's acceleration."
+    coach_question: "Do I make contact at full reach, and is my toss high and far enough forward to allow it?"
+    fitness_link: null
+    confidence: medium
+
+  - id: serve_toss_arm_passive
+    stroke: serve
+    title: "Tossing arm does not reach up"
+    when: {metric: toss_arm_reach, below: 0.7}
+    views: [side, back]
+    grade: C
+    sources: [kovacs2011, elliott_itf2003]
+    why: "A tall tossing arm sets the shoulder tilt and keeps the body side-on until the hit. If it stays low, the trunk opens early and contact gets lower."
+    coach_question: "Is my tossing arm doing its job (tall, holding up, then pulling down), or is it passive?"
+    fitness_link: null
+    confidence: medium
+
+  # ------------------------------------------------------------ GROUNDSTROKES
+  - id: gs_no_unit_turn
+    stroke: [forehand, backhand]
+    title: "Shoulders hardly turn (arm-only swing)"
+    when: {metric: shoulder_turn_deg, below: 45}
+    views: [side, back]
+    grade: B
+    sources: [landlinger2010, backhand_review2015, elliott_itf2003]
+    why: "Trunk rotation is a main source of racket speed, especially on the two-handed backhand. Hardly any turn means the arm does work the body should do."
+    coach_question: "Is my unit turn early and big enough on this stroke?"
+    fitness_link: "Thoracic rotation mobility and rotational power (med-ball throws) in the weekly plan."
+    confidence: medium
+
+  - id: gs_no_hip_rotation
+    stroke: [forehand, backhand]
+    title: "Hips hardly rotate"
+    when: {metric: hip_turn_deg, below: 25}
+    views: [side, back]
+    grade: B
+    sources: [landlinger2010, elliott_itf2003]
+    why: "Pelvis rotation feeds trunk rotation in the kinetic chain; elite-vs-advanced differences were mostly in how pelvis and trunk rotation are used and timed."
+    coach_question: "Am I rotating my hips into the shot, or only turning the upper body?"
+    fitness_link: "Hip internal/external rotation mobility and rotational strength in the weekly plan."
+    confidence: low
+
+  - id: gs_late_contact
+    stroke: [forehand, backhand]
+    title: "Contact late (beside or behind the body)"
+    when: {metric: contact_forward, below: 0.0}
+    views: [side]
+    needs_audio_contact: true   # 50 ms timing error ~ one torso length of hand travel
+    grade: C
+    sources: [elliott_itf2003]
+    why: "Contact in front of the body is where body rotation transfers into the ball and where direction is controlled. Consistently late contact usually means late preparation or poor spacing."
+    coach_question: "Is my contact point in front enough, or is my preparation late?"
+    fitness_link: null
+    confidence: medium
+
+  - id: gs_legs_static
+    stroke: [forehand, backhand]
+    title: "Legs stay straight (no loading)"
+    when: {metric: knee_flex_max_deg, below: 15}
+    views: [side, back]
+    grade: B
+    sources: [elliott_itf2003, landlinger2010]
+    why: "Ground reaction force through bent legs starts the kinetic chain and lets you adjust height to the ball. Straight legs leave all the work to the trunk and arm."
+    coach_question: "Do I load my legs enough before the swing?"
+    fitness_link: "Lower-body strength and low athletic stance endurance in the weekly plan."
+    confidence: medium
+
+  - id: fh_free_arm_passive
+    stroke: forehand
+    title: "Free (left) arm not used in the forehand"
+    when: {metric: free_arm_extension, below: 0.65}
+    views: [side, back]
+    grade: C
+    sources: [elliott_itf2003]
+    why: "The free arm extended across during the turn helps coil the trunk and track the ball; pulling it in helps rotate. Research on it is thin, so this is coaching consensus."
+    coach_question: "What should my left arm do during the unit turn and swing?"
+    fitness_link: null
+    confidence: low
+
+  - id: gs_blocked_follow_through
+    stroke: [forehand, backhand]
+    title: "Swing stops at contact (blocked follow-through)"
+    when:
+      all:
+        - {metric: post_contact_travel, below: 0.8}
+        - {metric: finish_height, below: -0.2}
+    views: [side, back]
+    grade: C
+    sources: [elliott_itf2003]
+    why: "A swing that brakes at contact has started to slow down before the ball. Your journal shows the swing shortening when you lead, so this is worth tracking between practice and match video."
+    coach_question: "Is my follow-through complete, or am I steering/braking the ball?"
+    fitness_link: null
+    confidence: medium
+
+  # -------------------------------------------------------------- FOOTWORK
+  - id: fw_no_split_step
+    stroke: [forehand, backhand]
+    title: "No split-step before the shot"
+    when: {metric: split_step_hop, below: 0.04}
+    views: [back]
+    contexts: [rally, match]
+    grade: A
+    sources: [uzu2009]
+    why: "A split-step timed to the opponent's hit measurably speeds up the first step to the ball."
+    coach_question: "Is my split-step there and timed to the opponent's contact?"
+    fitness_link: "Reactive footwork and plyometric ankle stiffness work in the weekly plan."
+    confidence: low
+
+  - id: fw_feet_planted
+    stroke: [forehand, backhand]
+    title: "Feet planted before the shot (few adjustment steps)"
+    when: {metric: feet_travel, below: 0.6}
+    views: [back]
+    contexts: [rally, match]
+    grade: C
+    sources: [elliott_itf2003]
+    why: "Small adjustment steps set spacing and balance. Standing still and reaching for balls is a common cause of late or cramped contact."
+    coach_question: "Do I take enough small steps to set up, or do I reach for the ball?"
+    fitness_link: "Footwork/agility drills in the weekly plan."
+    confidence: low
+
+# Metrics that are always reported as numbers to track over time, never judged.
+# They are useful for comparing yourself: practice vs match, before vs after.
+tracked_metrics:
+  serve: [knee_flex_max_deg, elbow_at_contact_deg, contact_height, toss_arm_reach, toss_arm_drop_before_contact_s, leg_drive_hip_rise, shoulder_turn_deg, wrist_speed_peak]
+  forehand: [shoulder_turn_deg, hip_turn_deg, knee_flex_max_deg, contact_forward, free_arm_extension, finish_height, speed_kept_after_contact, wrist_speed_peak]
+  backhand: [shoulder_turn_deg, hip_turn_deg, knee_flex_max_deg, contact_forward, finish_height, speed_kept_after_contact, wrist_speed_peak]
