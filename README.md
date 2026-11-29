@@ -106,7 +106,37 @@ How to film calibration clips and send them: [docs/validation-clips.md](docs/val
 The first run on a clip takes a few minutes (pose tracking on the CPU). The result is cached, so re-runs are fast.
 `--model full` is about 2x faster and slightly less accurate.
 
-Compare two sessions (e.g. first vs second serve, practice vs match, before vs after a lesson):
+### A whole session at once (recommended)
+
+Put all clips of one session into a folder and give them names that say what they are, e.g.:
+
+```
+C:\Users\me\Tennis\2026-12-06\
+    serve_1st.MOV        first serves
+    serve_2nd.MOV        second serves
+    forehand_basket.MOV  forehands from the basket
+    rally.MOV            rally
+    match_set1.MOV       match play
+    serve_side.MOV       serves filmed from the side
+```
+
+```bash
+uv run tvc session "C:\Users\me\Tennis\2026-12-06"
+```
+
+Every clip is analysed with settings taken from words in its name: `side`/`back`, `drill`/`rally`/`match`,
+`serve`/`forehand` (`fh`)/`backhand` (`bh`), `1st`/`2nd`. Missing words fall back to the defaults (back view, drill,
+automatic stroke type), so `IMG_1234.MOV` works too. Then it compares automatically:
+
+- `1st` vs `2nd` serves: is the second serve a slower, shorter motion?
+- a `match` clip vs a practice clip from the same camera position: does the swing shrink under pressure?
+
+The result is `outputs\<date>_session_<folder>\session.md`: one table of all clips, the comparisons, and **one** block
+for the AI coach covering the whole session. A clip that fails does not stop the others.
+
+### Compare two clips by hand
+
+Compare two analyses (e.g. before vs after a lesson):
 
 ```bash
 uv run tvc compare outputs\2026-12-01_serve_1st outputs\2026-12-01_serve_2nd --out serve_1st_vs_2nd.md
@@ -114,7 +144,7 @@ uv run tvc compare outputs\2026-12-01_serve_1st outputs\2026-12-01_serve_2nd --o
 
 ## 4. Use it with my AI coach (Health & Fitness project)
 
-Copy the block under **"For my AI coach"** at the end of `report.md` into a chat in the
+Copy the block under **"For my AI coach"** at the end of `session.md` (or `report.md` for a single clip) into a chat in the
 Health & Fitness project, and attach the keyframe images if useful. Setup (once) is in
 [integration/README.md](integration/README.md).
 
@@ -143,6 +173,9 @@ Health & Fitness project, and attach the keyframe images if useful. Setup (once)
 ```bash
 uv run pytest
 ```
+
+GitHub Actions runs the tests on **Windows and Linux** after every push (`.github/workflows/tests.yml`), including a
+smoke test with the real MediaPipe model on an iPhone-style HEVC clip with sound (`TVC_SMOKE=1`).
 
 The tests use a synthetic 3D player filmed by a virtual side and back camera. Each fault is
 switched on individually and must be found in every view that can see it; good technique must
